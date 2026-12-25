@@ -43,9 +43,11 @@ public class CommandRegistry {
         dispatcher.register(CommandManager.literal("sell")
             .executes(ctx -> {
                 ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
-                GuiScreens.sellHandItem(player);
+                SoundHelper.playClick(player);
+                GuiScreens.openSellMenu(player);
                 return 1;
             }));
+
 
         dispatcher.register(CommandManager.literal("casino")
             .executes(ctx -> {
