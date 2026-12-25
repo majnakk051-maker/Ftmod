@@ -17,6 +17,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.world.Heightmap;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -38,7 +39,7 @@ public class GuiScreens {
 
     public static void openMainMenu(ServerPlayerEntity player) {
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X5, player, false);
-        gui.setTitle(Text.literal("§6§lFunTime §8▸ §fГлавное меню"));
+        gui.setTitle(Text.literal("§6§lМеню Сервера §8▸ §fНавигация"));
         fillBorders(gui, 5);
 
         long bal = EconomyManager.getBalance(player.getUuid());
@@ -56,8 +57,8 @@ public class GuiScreens {
 
         gui.setSlot(20, new GuiElementBuilder(Items.GOLD_INGOT)
             .setName(Text.literal("§e§lСкупщик (/sell)"))
-            .addLoreLine(Text.literal("§8▸ §7Продать предмет из руки 1-в-1 по цене магазина"))
-            .setCallback((i, t, a) -> { gui.close(); sellHandItem(player); })
+            .addLoreLine(Text.literal("§8▸ §7Продажа предметов из вашего инвентаря"))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openSellMenu(player); })
         );
 
         gui.setSlot(21, new GuiElementBuilder(Items.NETHER_STAR)
@@ -217,7 +218,6 @@ public class GuiScreens {
         gui.open();
     }
 
-
     public static void openAmountSelector(ServerPlayerEntity player, ShopData.ShopCategory parentCat, ShopData.ShopGroup group, int page, ShopData.VariantItem vi, int amount) {
         int maxStack = vi.createStack().getMaxCount();
         int count = Math.max(1, Math.min(amount, maxStack));
@@ -284,26 +284,153 @@ public class GuiScreens {
         }
     }
 
-    public static void sellHandItem(ServerPlayerEntity player) {
-        ItemStack stack = player.getMainHandStack();
-        if (stack.isEmpty()) {
-            SoundHelper.playError(player);
-            player.sendMessage(Text.literal(FunTimeMod.PREFIX + "§cВозьмите предмет в правую руку для продажи!"), false);
+    public static void openSellMenu(ServerPlayerEntity player) {
+        SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X6, player, false);
+        gui.setTitle(Text.literal("§6§lСкупщик §8▸ §fВаш инвентарь"));
+        fillBorders(gui, 6);
+
+        int[] slots = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43
+        };
+
+        record SellSlot(int invSlot, ItemStack stack, long unitPrice) {}
+        List<SellSlot> sellables = new ArrayList<>();
+        long allTotal = 0;
+
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = player.getInventory().getStack(i);
+            if (st.isEmpty() || FunTimeMod.isMenuCompass(st)) continue;
+            long price = ShopData.getUnitSellPrice(st.getItem());
+            if (price > 0) {
+                sellables.add(new SellSlot(i, st, price));
+                allTotal += price * st.getCount();
+            }
+        }
+
+        if (sellables.isEmpty()) {
+            gui.setSlot(22, new GuiElementBuilder(Items.BARRIER)
+                .setName(Text.literal("§cНет предметов для продажи"))
+                .addLoreLine(Text.literal("§8▸ §7В вашем инвентаре пусто или предметы не скупаются"))
+            );
+        } else {
+            for (int idx = 0; idx < Math.min(sellables.size(), slots.length); idx++) {
+                SellSlot ss = sellables.get(idx);
+                long slotSum = ss.unitPrice() * ss.stack().getCount();
+                gui.setSlot(slots[idx], GuiElementBuilder.from(ss.stack().copy())
+                    .addLoreLine(Text.literal("§8┃ §fЦена за 1 шт.: §e" + ss.unitPrice() + " ⛃"))
+                    .addLoreLine(Text.literal("§8┃ §fЗа всю пачку (x" + ss.stack().getCount() + "): §6" + slotSum + " ⛃"))
+                    .addLoreLine(Text.literal("§8▸ §aНажмите, чтобы выбрать количество"))
+                    .setCallback((i, t, a) -> {
+                        SoundHelper.playClick(player);
+                        openSellAmountSelector(player, ss.invSlot(), ss.stack().getCount());
+                    })
+                );
+            }
+
+            final long finalAllTotal = allTotal;
+            gui.setSlot(50, new GuiElementBuilder(Items.EMERALD_BLOCK)
+                .setName(Text.literal("§a§lПродать ВСЁ из инвентаря"))
+                .addLoreLine(Text.literal("§8┃ §fВы получите: §6§l+" + finalAllTotal + " ⛃"))
+                .setCallback((i, t, a) -> {
+                    long earned = 0;
+                    for (int s = 0; s < 36; s++) {
+                        ItemStack st = player.getInventory().getStack(s);
+                        if (st.isEmpty() || FunTimeMod.isMenuCompass(st)) continue;
+                        long p = ShopData.getUnitSellPrice(st.getItem());
+                        if (p > 0) {
+                            earned += p * st.getCount();
+                            player.getInventory().setStack(s, ItemStack.EMPTY);
+                        }
+                    }
+                    if (earned > 0) {
+                        EconomyManager.addBalance(player.getUuid(), earned);
+                        EconomyManager.save(player.getServer());
+                        SoundHelper.playCoin(player);
+                        player.sendMessage(Text.literal(FunTimeMod.PREFIX + "Вы продали все предметы за §6§l+" + earned + " ⛃"), false);
+                    }
+                    openSellMenu(player);
+                })
+            );
+        }
+
+        gui.setSlot(48, new GuiElementBuilder(Items.ARROW)
+            .setName(Text.literal("§c◀ Назад в меню"))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openMainMenu(player); })
+        );
+        gui.open();
+    }
+
+    public static void openSellAmountSelector(ServerPlayerEntity player, int invSlot, int amount) {
+        ItemStack st = player.getInventory().getStack(invSlot);
+        if (st.isEmpty() || FunTimeMod.isMenuCompass(st)) {
+            openSellMenu(player);
             return;
         }
-        long unitPrice = ShopData.getUnitSellPrice(stack.getItem());
+        long unitPrice = ShopData.getUnitSellPrice(st.getItem());
         if (unitPrice <= 0) {
-            SoundHelper.playError(player);
-            player.sendMessage(Text.literal(FunTimeMod.PREFIX + "§cЭтот предмет нельзя продать скупщику!"), false);
+            openSellMenu(player);
             return;
         }
-        int count = stack.getCount();
-        long total = unitPrice * count;
-        stack.setCount(0);
-        EconomyManager.addBalance(player.getUuid(), total);
-        EconomyManager.save(player.getServer());
-        SoundHelper.playCoin(player);
-        player.sendMessage(Text.literal(FunTimeMod.PREFIX + "Продано §e" + count + " шт. §fза §6§l+" + total + " ⛃"), false);
+        int maxHave = st.getCount();
+        int count = Math.max(1, Math.min(amount, maxHave));
+        long gain = unitPrice * count;
+
+        SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X4, player, false);
+        gui.setTitle(Text.literal("§6§lПродажа §8▸ §fВыбор количества"));
+        fillBorders(gui, 4);
+
+        ItemStack preview = st.copy();
+        preview.setCount(count);
+        gui.setSlot(13, GuiElementBuilder.from(preview)
+            .addLoreLine(Text.literal("§8┃ §fПродаётся: §e" + count + " из " + maxHave + " шт."))
+            .addLoreLine(Text.literal("§8┃ §fВы получите: §6§l+" + gain + " ⛃"))
+            .addLoreLine(Text.literal("§8▸ §aНажмите ЛКМ для продажи!"))
+            .setCallback((i, t, a) -> {
+                ItemStack cur = player.getInventory().getStack(invSlot);
+                int actual = Math.min(count, cur.getCount());
+                if (actual > 0) {
+                    long totalGain = unitPrice * actual;
+                    cur.decrement(actual);
+                    EconomyManager.addBalance(player.getUuid(), totalGain);
+                    EconomyManager.save(player.getServer());
+                    SoundHelper.playCoin(player);
+                    player.sendMessage(Text.literal(FunTimeMod.PREFIX + "Продано §e" + actual + " шт. §fза §6§l+" + totalGain + " ⛃"), false);
+                }
+                openSellMenu(player);
+            })
+        );
+
+        gui.setSlot(10, new GuiElementBuilder(Items.RED_STAINED_GLASS_PANE)
+            .setName(Text.literal("§c§l-16 шт."))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openSellAmountSelector(player, invSlot, count - 16); })
+        );
+        gui.setSlot(11, new GuiElementBuilder(Items.ORANGE_STAINED_GLASS_PANE)
+            .setName(Text.literal("§c-1 шт."))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openSellAmountSelector(player, invSlot, count - 1); })
+        );
+        gui.setSlot(15, new GuiElementBuilder(Items.LIME_STAINED_GLASS_PANE)
+            .setName(Text.literal("§a+1 шт."))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openSellAmountSelector(player, invSlot, count + 1); })
+        );
+        gui.setSlot(16, new GuiElementBuilder(Items.GREEN_STAINED_GLASS_PANE)
+            .setName(Text.literal("§a§l+16 шт."))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openSellAmountSelector(player, invSlot, count + 16); })
+        );
+
+        gui.setSlot(22, new GuiElementBuilder(Items.CHEST)
+            .setName(Text.literal("§6§lВыбрать всё (x" + maxHave + ")"))
+            .addLoreLine(Text.literal("§8┃ §fДоход: §e+" + (unitPrice * maxHave) + " ⛃"))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openSellAmountSelector(player, invSlot, maxHave); })
+        );
+
+        gui.setSlot(31, new GuiElementBuilder(Items.ARROW)
+            .setName(Text.literal("§c◀ Назад к инвентарю"))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openSellMenu(player); })
+        );
+        gui.open();
     }
 
     public static void openCasinoMenu(ServerPlayerEntity player, long bet, int modeIndex) {
@@ -313,7 +440,7 @@ public class GuiScreens {
         double mult = mults[modeIndex];
 
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X4, player, false);
-        gui.setTitle(Text.literal("§6§lКазино FunTime §8▸ §fРулетка"));
+        gui.setTitle(Text.literal("§6§lКазино §8▸ §fРулетка"));
         fillBorders(gui, 4);
 
         int[] modeSlots = {10, 12, 14, 16};
@@ -372,7 +499,7 @@ public class GuiScreens {
         for (int i = 0; i < tape.length; i++) {
             tape[i] = RANDOM.nextInt(100) < chance;
         }
-        tape[31] = isWin;
+        tape[30] = isWin;
 
         SimpleGui spinGui = new SimpleGui(ScreenHandlerType.GENERIC_9X3, player, false) {
             int tickCounter = 0;
