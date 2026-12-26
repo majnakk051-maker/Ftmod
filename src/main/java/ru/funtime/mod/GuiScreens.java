@@ -3,6 +3,7 @@ package ru.funtime.mod;
 import eu.pb4.sgui.api.elements.GuiElementBuilder;
 import eu.pb4.sgui.api.gui.SimpleGui;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.effect.StatusEffect;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -19,76 +20,117 @@ import net.minecraft.world.Heightmap;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 public class GuiScreens {
     private static final Random RANDOM = new Random();
+    private static final String LINE = "§8§m------------------------";
 
-    private static void fillBorders(SimpleGui gui, int rows) {
+    private static void fillFrame(SimpleGui gui, int rows, ServerPlayerEntity player) {
         GuiElementBuilder orange = new GuiElementBuilder(Items.ORANGE_STAINED_GLASS_PANE).setName(Text.literal(" "));
-        GuiElementBuilder black = new GuiElementBuilder(Items.BLACK_STAINED_GLASS_PANE).setName(Text.literal(" "));
+        GuiElementBuilder yellow = new GuiElementBuilder(Items.YELLOW_STAINED_GLASS_PANE).setName(Text.literal(" "));
+        GuiElementBuilder gray = new GuiElementBuilder(Items.GRAY_STAINED_GLASS_PANE).setName(Text.literal(" "));
         int size = rows * 9;
         for (int i = 0; i < size; i++) {
             int row = i / 9;
             int col = i % 9;
             if (row == 0 || row == rows - 1 || col == 0 || col == 8) {
-                gui.setSlot(i, ((row + col) % 2 == 0) ? orange : black);
+                if ((row == 0 || row == rows - 1) && (col == 0 || col == 8)) {
+                    gui.setSlot(i, yellow);
+                } else if ((row + col) % 2 == 0) {
+                    gui.setSlot(i, orange);
+                } else {
+                    gui.setSlot(i, gray);
+                }
             }
         }
+        gui.setSlot(4, new GuiElementBuilder(Items.SUNFLOWER)
+            .setName(Text.literal("§6§lПрофиль игрока §8▸ §e" + player.getName().getString()))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§8┃ §fМонеты: §6§l" + EconomyManager.getBalance(player.getUuid()) + " ⛃"))
+            .addLoreLine(Text.literal("§8┃ §fАура: §d§l" + EconomyManager.getAura(player.getUuid()) + " ✦"))
+            .addLoreLine(Text.literal(LINE))
+        );
     }
 
     public static void openMainMenu(ServerPlayerEntity player) {
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X5, player, false);
-        gui.setTitle(Text.literal("§6§lМеню Сервера §8▸ §fНавигация"));
-        fillBorders(gui, 5);
+        gui.setTitle(Text.literal("§6§lНавигация §8▸ §fГлавное меню"));
+        fillFrame(gui, 5, player);
 
-        long bal = EconomyManager.getBalance(player.getUuid());
-        gui.setSlot(4, new GuiElementBuilder(Items.SUNFLOWER)
-            .setName(Text.literal("§6§lВаш профиль"))
-            .addLoreLine(Text.literal("§8┃ §fИгрок: §e" + player.getName().getString()))
-            .addLoreLine(Text.literal("§8┃ §fБаланс: §6§l" + bal + " ⛃"))
+        gui.setSlot(13, new GuiElementBuilder(Items.AMETHYST_CLUSTER)
+            .setName(Text.literal("§d§lМагазин Ауры ✦"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§8┃ §fУникальное снаряжение Крушителя,"))
+            .addLoreLine(Text.literal("§8┃ §fТалисманы, Сферы, Трапки и Зелья"))
+            .addLoreLine(Text.literal("§8┃ §fВаш баланс: §d§l" + EconomyManager.getAura(player.getUuid()) + " ✦"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§d▸ ЛКМ §8— §fОткрыть магазин Ауры"))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openAuraShop(player, 0); })
         );
 
         gui.setSlot(19, new GuiElementBuilder(Items.EMERALD)
             .setName(Text.literal("§6§lМагазин ресурсов"))
-            .addLoreLine(Text.literal("§8▸ §7Все блоки и предметы с выбором количества"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§8┃ §fПокупка всех блоков и предметов 1.20.1"))
+            .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fОткрыть каталог"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> { SoundHelper.playClick(player); openShopCategories(player); })
         );
 
         gui.setSlot(20, new GuiElementBuilder(Items.GOLD_INGOT)
             .setName(Text.literal("§e§lСкупщик (/sell)"))
-            .addLoreLine(Text.literal("§8▸ §7Продажа предметов из вашего инвентаря"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§8┃ §fПродажа ресурсов из инвентаря 1-в-1"))
+            .addLoreLine(Text.literal("§e▸ ЛКМ §8— §fОткрыть скупщика"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> { SoundHelper.playClick(player); openSellMenu(player); })
         );
 
         gui.setSlot(21, new GuiElementBuilder(Items.NETHER_STAR)
             .setName(Text.literal("§6§lКазино и Рулетка"))
-            .addLoreLine(Text.literal("§8▸ §7Испытай удачу и умножь баланс!"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§8┃ §fУмножай монеты и получай §d+1 ✦ Ауры"))
+            .addLoreLine(Text.literal("§8┃ §fза каждую победу в рулетке!"))
+            .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fИспытать удачу"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> { SoundHelper.playClick(player); openCasinoMenu(player, 100, 0); })
         );
 
-        gui.setSlot(22, new GuiElementBuilder(Items.ENCHANTED_BOOK)
+        gui.setSlot(23, new GuiElementBuilder(Items.ENCHANTED_BOOK)
             .setName(Text.literal("§6§lМагазин зачарований"))
-            .addLoreLine(Text.literal("§8▸ §7Все 26 чар на предмет в руке"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§8┃ §fВыбор предмета из инвентаря и уровня чар"))
+            .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fОткрыть зачарования"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> { SoundHelper.playClick(player); openEnchantMenu(player); })
         );
 
-        gui.setSlot(23, new GuiElementBuilder(Items.POTION)
+        gui.setSlot(24, new GuiElementBuilder(Items.POTION)
             .setName(Text.literal("§6§lМагазин эффектов"))
-            .addLoreLine(Text.literal("§8▸ §7Баффы на 5, 15 и 30 минут"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§8┃ §fМощные баффы на 5, 15 и 30 минут"))
+            .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fВыбрать эффект"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> { SoundHelper.playClick(player); openEffectsMenu(player, 5); })
         );
 
-        gui.setSlot(24, new GuiElementBuilder(Items.ENDER_PEARL)
+        gui.setSlot(25, new GuiElementBuilder(Items.ENDER_PEARL)
             .setName(Text.literal("§6§lРандомный телепорт"))
-            .addLoreLine(Text.literal("§8▸ §7Телепортация в случайную точку мира"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§8┃ §fТелепортация в случайную точку мира"))
+            .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fВыбрать дистанцию"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> { SoundHelper.playClick(player); openRtpMenu(player); })
         );
 
-        gui.setSlot(25, new GuiElementBuilder(Items.NETHERITE_SWORD)
+        gui.setSlot(30, new GuiElementBuilder(Items.NETHERITE_SWORD)
             .setName(Text.literal("§c§lPvP-Дуэли"))
-            .addLoreLine(Text.literal("§8▸ §7Команда: §e/duel <ник> <ставка>"))
-            .addLoreLine(Text.literal("§8▸ §7Арена в небе, сохранение вещей!"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§8┃ §fВызвать: §e/duel <ник> <ставка>"))
+            .addLoreLine(Text.literal("§8┃ §fПринять: §e/duel accept <ставка>"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> {
                 SoundHelper.playClick(player);
                 gui.close();
@@ -96,35 +138,91 @@ public class GuiScreens {
             })
         );
 
-        gui.setSlot(31, new GuiElementBuilder(Items.RED_BED)
+        gui.setSlot(32, new GuiElementBuilder(Items.RED_BED)
             .setName(Text.literal("§6§lТочка дома (/home)"))
-            .addLoreLine(Text.literal("§8▸ §7ЛКМ — Телепортироваться домой"))
-            .addLoreLine(Text.literal("§8▸ §7ПКМ — Установить точку дома"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fТелепортироваться домой"))
+            .addLoreLine(Text.literal("§e▸ ПКМ §8— §fУстановить точку дома"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> {
                 gui.close();
-                if (t.isRight) {
-                    CommandRegistry.executeSetHome(player);
-                } else {
-                    CommandRegistry.executeHome(player);
-                }
+                if (t.isRight) CommandRegistry.executeSetHome(player);
+                else CommandRegistry.executeHome(player);
             })
         );
 
         gui.open();
     }
 
+    public static void openAuraShop(ServerPlayerEntity player, int page) {
+        SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X5, player, false);
+        int perPage = 14;
+        int totalPages = Math.max(1, (int) Math.ceil((double) AuraManager.AURA_SHOP.size() / perPage));
+        int cur = Math.max(0, Math.min(page, totalPages - 1));
+
+        gui.setTitle(Text.literal("§d§lМагазин Ауры §8(" + (cur + 1) + "/" + totalPages + ")"));
+        fillFrame(gui, 5, player);
+
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+        int start = cur * perPage;
+        for (int idx = 0; idx < perPage && (start + idx) < AuraManager.AURA_SHOP.size(); idx++) {
+            AuraManager.AuraItem ai = AuraManager.AURA_SHOP.get(start + idx);
+            GuiElementBuilder btn = GuiElementBuilder.from(AuraManager.createAuraStack(ai))
+                .addLoreLine(Text.literal(LINE));
+            for (String line : ai.lore()) {
+                btn.addLoreLine(Text.literal(line));
+            }
+            btn.addLoreLine(Text.literal("§8┃ §fСтоимость: §d§l" + ai.auraPrice() + " ✦ Ауры"))
+               .addLoreLine(Text.literal(LINE))
+               .addLoreLine(Text.literal("§d▸ ЛКМ §8— §fПриобрести предмет"))
+               .setCallback((i, t, a) -> {
+                   if (EconomyManager.takeAura(player.getUuid(), ai.auraPrice())) {
+                       EconomyManager.save(player.getServer());
+                       player.getInventory().offerOrDrop(AuraManager.createAuraStack(ai));
+                       SoundHelper.playRouletteWin(player);
+                       player.sendMessage(Text.literal(FunTimeMod.PREFIX + "Вы приобрели " + ai.name() + " §fза §d§l" + ai.auraPrice() + " ✦ Ауры§f!"), false);
+                       openAuraShop(player, cur);
+                   } else {
+                       SoundHelper.playError(player);
+                       player.sendMessage(Text.literal(FunTimeMod.PREFIX + "§cНедостаточно Ауры! Побеждайте в казино, чтобы получить §d✦ Ауру§c."), false);
+                   }
+               });
+            gui.setSlot(slots[idx], btn);
+        }
+
+        if (cur > 0) {
+            gui.setSlot(38, new GuiElementBuilder(Items.SPECTRAL_ARROW)
+                .setName(Text.literal("§e◀ Предыдущая страница"))
+                .setCallback((i, t, a) -> { SoundHelper.playClick(player); openAuraShop(player, cur - 1); })
+            );
+        }
+        gui.setSlot(40, new GuiElementBuilder(Items.ARROW)
+            .setName(Text.literal("§c◀ Назад в меню"))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openMainMenu(player); })
+        );
+        if (cur < totalPages - 1) {
+            gui.setSlot(42, new GuiElementBuilder(Items.SPECTRAL_ARROW)
+                .setName(Text.literal("§eСледующая страница ▶"))
+                .setCallback((i, t, a) -> { SoundHelper.playClick(player); openAuraShop(player, cur + 1); })
+            );
+        }
+        gui.open();
+    }
+
     public static void openShopCategories(ServerPlayerEntity player) {
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X4, player, false);
         gui.setTitle(Text.literal("§6§lМагазин §8▸ §fВыбор раздела"));
-        fillBorders(gui, 4);
+        fillFrame(gui, 4, player);
 
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 21, 22, 23};
         for (int idx = 0; idx < Math.min(ShopData.CATEGORIES.size(), slots.length); idx++) {
             ShopData.ShopCategory cat = ShopData.CATEGORIES.get(idx);
             gui.setSlot(slots[idx], new GuiElementBuilder(cat.icon())
                 .setName(Text.literal("§6§l" + cat.title()))
+                .addLoreLine(Text.literal(LINE))
                 .addLoreLine(Text.literal("§8┃ §fПодразделов: §e" + cat.groups().size()))
-                .addLoreLine(Text.literal("§8▸ §7Нажмите, чтобы открыть"))
+                .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fОткрыть раздел"))
+                .addLoreLine(Text.literal(LINE))
                 .setCallback((i, t, a) -> {
                     SoundHelper.playClick(player);
                     openShopGroups(player, cat);
@@ -142,15 +240,17 @@ public class GuiScreens {
     public static void openShopGroups(ServerPlayerEntity player, ShopData.ShopCategory category) {
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X5, player, false);
         gui.setTitle(Text.literal("§6§l" + category.title() + " §8▸ §fВыбор типа"));
-        fillBorders(gui, 5);
+        fillFrame(gui, 5, player);
 
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
         for (int idx = 0; idx < Math.min(category.groups().size(), slots.length); idx++) {
             ShopData.ShopGroup group = category.groups().get(idx);
             gui.setSlot(slots[idx], new GuiElementBuilder(group.icon())
                 .setName(Text.literal("§e§l" + group.title()))
-                .addLoreLine(Text.literal("§8┃ §fВариантов внутри: §6" + group.variants().size() + " шт."))
-                .addLoreLine(Text.literal("§8▸ §aНажмите, чтобы выбрать"))
+                .addLoreLine(Text.literal(LINE))
+                .addLoreLine(Text.literal("§8┃ §fПозиций внутри: §6" + group.variants().size() + " шт."))
+                .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fОткрыть список"))
+                .addLoreLine(Text.literal(LINE))
                 .setCallback((i, t, a) -> {
                     SoundHelper.playClick(player);
                     openVariantItems(player, category, group, 0);
@@ -172,7 +272,7 @@ public class GuiScreens {
         int currentPage = Math.max(0, Math.min(page, totalPages - 1));
 
         gui.setTitle(Text.literal("§6§l" + group.title() + " §8(" + (currentPage + 1) + "/" + totalPages + ")"));
-        fillBorders(gui, 6);
+        fillFrame(gui, 6, player);
 
         int[] slots = {
             10, 11, 12, 13, 14, 15, 16,
@@ -184,14 +284,24 @@ public class GuiScreens {
         int start = currentPage * perPage;
         for (int idx = 0; idx < perPage && (start + idx) < group.variants().size(); idx++) {
             ShopData.VariantItem vi = group.variants().get(start + idx);
+            int maxStack = vi.createStack().getMaxCount();
             gui.setSlot(slots[idx], GuiElementBuilder.from(vi.createStack())
                 .setCount(1)
                 .setName(Text.literal("§e§l" + vi.name()))
+                .addLoreLine(Text.literal(LINE))
                 .addLoreLine(Text.literal("§8┃ §fЦена за 1 шт.: §6" + vi.unitPrice() + " ⛃"))
-                .addLoreLine(Text.literal("§8▸ §aНажмите, чтобы выбрать количество"))
+                .addLoreLine(Text.literal("§8┃ §fЦена за x" + maxStack + ": §e" + (vi.unitPrice() * maxStack) + " ⛃"))
+                .addLoreLine(Text.literal(LINE))
+                .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fВыбрать количество"))
+                .addLoreLine(Text.literal("§e▸ ПКМ §8— §fКупить сразу x" + maxStack))
                 .setCallback((i, t, a) -> {
-                    SoundHelper.playClick(player);
-                    openAmountSelector(player, parentCat, group, currentPage, vi, vi.buyCount());
+                    if (t.isRight) {
+                        buyCustomAmount(player, vi, maxStack);
+                        openVariantItems(player, parentCat, group, currentPage);
+                    } else {
+                        SoundHelper.playClick(player);
+                        openAmountSelector(player, parentCat, group, currentPage, vi, vi.buyCount());
+                    }
                 })
             );
         }
@@ -202,21 +312,19 @@ public class GuiScreens {
                 .setCallback((i, t, a) -> { SoundHelper.playClick(player); openVariantItems(player, parentCat, group, currentPage - 1); })
             );
         }
-
         gui.setSlot(49, new GuiElementBuilder(Items.ARROW)
             .setName(Text.literal("§c◀ Назад к выбору типа"))
             .setCallback((i, t, a) -> { SoundHelper.playClick(player); openShopGroups(player, parentCat); })
         );
-
         if (currentPage < totalPages - 1) {
             gui.setSlot(51, new GuiElementBuilder(Items.SPECTRAL_ARROW)
                 .setName(Text.literal("§eСледующая страница ▶"))
                 .setCallback((i, t, a) -> { SoundHelper.playClick(player); openVariantItems(player, parentCat, group, currentPage + 1); })
             );
         }
-
         gui.open();
     }
+
 
     public static void openAmountSelector(ServerPlayerEntity player, ShopData.ShopCategory parentCat, ShopData.ShopGroup group, int page, ShopData.VariantItem vi, int amount) {
         int maxStack = vi.createStack().getMaxCount();
@@ -225,18 +333,22 @@ public class GuiScreens {
 
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X4, player, false);
         gui.setTitle(Text.literal("§6§lПокупка §8▸ §fВыбор количества"));
-        fillBorders(gui, 4);
+        fillFrame(gui, 4, player);
 
         ItemStack preview = new ItemStack(vi.item(), count);
         if (vi.potion() != null) PotionUtil.setPotion(preview, vi.potion());
 
         gui.setSlot(13, GuiElementBuilder.from(preview)
             .setName(Text.literal("§e§l" + vi.name() + " §8(x" + count + ")"))
+            .addLoreLine(Text.literal(LINE))
             .addLoreLine(Text.literal("§8┃ §fЦена за 1 шт.: §e" + vi.unitPrice() + " ⛃"))
             .addLoreLine(Text.literal("§8┃ §fИтого к оплате: §6§l" + totalCost + " ⛃"))
-            .addLoreLine(Text.literal("§8┃ §fВаш баланс: §e" + EconomyManager.getBalance(player.getUuid()) + " ⛃"))
-            .addLoreLine(Text.literal("§8▸ §aНажмите ЛКМ для покупки!"))
-            .setCallback((i, t, a) -> buyCustomAmount(player, vi, count))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§a▸ ЛКМ §8— §fПодтвердить покупку"))
+            .setCallback((i, t, a) -> {
+                buyCustomAmount(player, vi, count);
+                openAmountSelector(player, parentCat, group, page, vi, count);
+            })
         );
 
         gui.setSlot(10, new GuiElementBuilder(Items.RED_STAINED_GLASS_PANE)
@@ -287,7 +399,7 @@ public class GuiScreens {
     public static void openSellMenu(ServerPlayerEntity player) {
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X6, player, false);
         gui.setTitle(Text.literal("§6§lСкупщик §8▸ §fВаш инвентарь"));
-        fillBorders(gui, 6);
+        fillFrame(gui, 6, player);
 
         int[] slots = {
             10, 11, 12, 13, 14, 15, 16,
@@ -313,19 +425,39 @@ public class GuiScreens {
         if (sellables.isEmpty()) {
             gui.setSlot(22, new GuiElementBuilder(Items.BARRIER)
                 .setName(Text.literal("§cНет предметов для продажи"))
-                .addLoreLine(Text.literal("§8▸ §7В вашем инвентаре пусто или предметы не скупаются"))
+                .addLoreLine(Text.literal(LINE))
+                .addLoreLine(Text.literal("§8┃ §7В вашем инвентаре пусто или эти"))
+                .addLoreLine(Text.literal("§8┃ §7предметы не принимаются скупщиком"))
+                .addLoreLine(Text.literal(LINE))
             );
         } else {
             for (int idx = 0; idx < Math.min(sellables.size(), slots.length); idx++) {
                 SellSlot ss = sellables.get(idx);
                 long slotSum = ss.unitPrice() * ss.stack().getCount();
                 gui.setSlot(slots[idx], GuiElementBuilder.from(ss.stack().copy())
+                    .addLoreLine(Text.literal(LINE))
                     .addLoreLine(Text.literal("§8┃ §fЦена за 1 шт.: §e" + ss.unitPrice() + " ⛃"))
                     .addLoreLine(Text.literal("§8┃ §fЗа всю пачку (x" + ss.stack().getCount() + "): §6" + slotSum + " ⛃"))
-                    .addLoreLine(Text.literal("§8▸ §aНажмите, чтобы выбрать количество"))
+                    .addLoreLine(Text.literal(LINE))
+                    .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fВыбрать количество"))
+                    .addLoreLine(Text.literal("§e▸ ПКМ §8— §fПродать всю пачку сразу"))
                     .setCallback((i, t, a) -> {
-                        SoundHelper.playClick(player);
-                        openSellAmountSelector(player, ss.invSlot(), ss.stack().getCount());
+                        if (t.isRight) {
+                            ItemStack cur = player.getInventory().getStack(ss.invSlot());
+                            if (!cur.isEmpty() && !FunTimeMod.isMenuCompass(cur)) {
+                                long earned = ss.unitPrice() * cur.getCount();
+                                int soldCount = cur.getCount();
+                                player.getInventory().setStack(ss.invSlot(), ItemStack.EMPTY);
+                                EconomyManager.addBalance(player.getUuid(), earned);
+                                EconomyManager.save(player.getServer());
+                                SoundHelper.playCoin(player);
+                                player.sendMessage(Text.literal(FunTimeMod.PREFIX + "Продано §e" + soldCount + " шт. §fза §6§l+" + earned + " ⛃"), false);
+                            }
+                            openSellMenu(player);
+                        } else {
+                            SoundHelper.playClick(player);
+                            openSellAmountSelector(player, ss.invSlot(), ss.stack().getCount());
+                        }
                     })
                 );
             }
@@ -333,7 +465,9 @@ public class GuiScreens {
             final long finalAllTotal = allTotal;
             gui.setSlot(50, new GuiElementBuilder(Items.EMERALD_BLOCK)
                 .setName(Text.literal("§a§lПродать ВСЁ из инвентаря"))
+                .addLoreLine(Text.literal(LINE))
                 .addLoreLine(Text.literal("§8┃ §fВы получите: §6§l+" + finalAllTotal + " ⛃"))
+                .addLoreLine(Text.literal(LINE))
                 .setCallback((i, t, a) -> {
                     long earned = 0;
                     for (int s = 0; s < 36; s++) {
@@ -380,14 +514,16 @@ public class GuiScreens {
 
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X4, player, false);
         gui.setTitle(Text.literal("§6§lПродажа §8▸ §fВыбор количества"));
-        fillBorders(gui, 4);
+        fillFrame(gui, 4, player);
 
         ItemStack preview = st.copy();
         preview.setCount(count);
         gui.setSlot(13, GuiElementBuilder.from(preview)
+            .addLoreLine(Text.literal(LINE))
             .addLoreLine(Text.literal("§8┃ §fПродаётся: §e" + count + " из " + maxHave + " шт."))
             .addLoreLine(Text.literal("§8┃ §fВы получите: §6§l+" + gain + " ⛃"))
-            .addLoreLine(Text.literal("§8▸ §aНажмите ЛКМ для продажи!"))
+            .addLoreLine(Text.literal(LINE))
+            .addLoreLine(Text.literal("§a▸ ЛКМ §8— §fПодтвердить продажу"))
             .setCallback((i, t, a) -> {
                 ItemStack cur = player.getInventory().getStack(invSlot);
                 int actual = Math.min(count, cur.getCount());
@@ -441,7 +577,7 @@ public class GuiScreens {
 
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X4, player, false);
         gui.setTitle(Text.literal("§6§lКазино §8▸ §fРулетка"));
-        fillBorders(gui, 4);
+        fillFrame(gui, 4, player);
 
         int[] modeSlots = {10, 12, 14, 16};
         for (int m = 0; m < 4; m++) {
@@ -449,7 +585,7 @@ public class GuiScreens {
             boolean selected = (m == modeIndex);
             gui.setSlot(modeSlots[m], new GuiElementBuilder(selected ? Items.EMERALD_BLOCK : Items.GOLD_NUGGET)
                 .setName(Text.literal((selected ? "§6§l✔ " : "§e") + "Шанс " + chances[m] + "% §8(§ax" + mults[m] + "§8)"))
-                .addLoreLine(Text.literal("§8▸ §7Выигрыш: §6" + Math.round(bet * mults[m]) + " ⛃"))
+                .addLoreLine(Text.literal("§8┃ §fВыигрыш: §6" + Math.round(bet * mults[m]) + " ⛃ §8+ §d+1 ✦"))
                 .setCallback((i, t, a) -> { SoundHelper.playClick(player); openCasinoMenu(player, bet, idx); })
             );
         }
@@ -470,9 +606,11 @@ public class GuiScreens {
 
         gui.setSlot(22, new GuiElementBuilder(Items.NETHER_STAR)
             .setName(Text.literal("§6§lКРУТИТЬ РУЛЕТКУ"))
+            .addLoreLine(Text.literal(LINE))
             .addLoreLine(Text.literal("§8┃ §fСтавка: §e" + bet + " ⛃"))
             .addLoreLine(Text.literal("§8┃ §fШанс: §6" + chance + "% §8| §fМножитель: §ax" + mult))
-            .addLoreLine(Text.literal("§8┃ §fВаш баланс: §e" + EconomyManager.getBalance(player.getUuid()) + " ⛃"))
+            .addLoreLine(Text.literal("§8┃ §fБонус победы: §d§l+1 ✦ Ауры"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> {
                 if (!EconomyManager.takeBalance(player.getUuid(), bet)) {
                     SoundHelper.playError(player);
@@ -526,9 +664,10 @@ public class GuiScreens {
                         finished = true;
                         if (isWin) {
                             EconomyManager.addBalance(player.getUuid(), winAmount);
+                            EconomyManager.addAura(player.getUuid(), 1);
                             EconomyManager.save(player.getServer());
                             SoundHelper.playRouletteWin(player);
-                            player.sendMessage(Text.literal(FunTimeMod.PREFIX + "§a§lВЫИГРЫШ! §fВы сорвали §6§l+" + winAmount + " ⛃§f!"), false);
+                            player.sendMessage(Text.literal(FunTimeMod.PREFIX + "§a§lВЫИГРЫШ! §fВы сорвали §6§l+" + winAmount + " ⛃ §fи §d§l+1 ✦ Ауры§f!"), false);
                         } else {
                             SoundHelper.playError(player);
                             player.sendMessage(Text.literal(FunTimeMod.PREFIX + "§c§lПРОИГРЫШ! §7Ставка §e" + bet + " ⛃ §7сгорела."), false);
@@ -539,7 +678,7 @@ public class GuiScreens {
         };
 
         spinGui.setTitle(Text.literal("§6§lРулетка §8▸ §fКрутим..."));
-        fillBorders(spinGui, 3);
+        fillFrame(spinGui, 3, player);
         spinGui.setSlot(4, new GuiElementBuilder(Items.HOPPER).setName(Text.literal("§6§l▼ ВЫИГРЫШНАЯ ЯЧЕЙКА ▼")));
         spinGui.setSlot(22, new GuiElementBuilder(Items.HOPPER).setName(Text.literal("§6§l▲ ВЫИГРЫШНАЯ ЯЧЕЙКА ▲")));
         renderTape(spinGui, tape, 0);
@@ -556,112 +695,180 @@ public class GuiScreens {
     }
 
     public static void openEnchantMenu(ServerPlayerEntity player) {
-        openEnchantMenuPage(player, 0);
+        SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X6, player, false);
+        gui.setTitle(Text.literal("§6§lЗачарования §8▸ §fВыберите предмет"));
+        fillFrame(gui, 6, player);
+
+        int[] slots = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            37, 38, 39, 40, 41, 42, 43
+        };
+
+        record EnchTarget(int invSlot, ItemStack stack) {}
+        List<EnchTarget> targets = new ArrayList<>();
+        for (int i = 0; i < player.getInventory().size(); i++) {
+            ItemStack st = player.getInventory().getStack(i);
+            if (st.isEmpty() || FunTimeMod.isMenuCompass(st)) continue;
+            if (st.isEnchantable() || st.hasEnchantments()) {
+                targets.add(new EnchTarget(i, st));
+            }
+        }
+
+        if (targets.isEmpty()) {
+            gui.setSlot(22, new GuiElementBuilder(Items.BARRIER)
+                .setName(Text.literal("§cНет предметов для зачарования"))
+                .addLoreLine(Text.literal(LINE))
+                .addLoreLine(Text.literal("§8┃ §7Положите оружие, броню или инструмент"))
+                .addLoreLine(Text.literal("§8┃ §7в свой инвентарь или наденьте на себя"))
+                .addLoreLine(Text.literal(LINE))
+            );
+        } else {
+            for (int idx = 0; idx < Math.min(targets.size(), slots.length); idx++) {
+                EnchTarget et = targets.get(idx);
+                gui.setSlot(slots[idx], GuiElementBuilder.from(et.stack().copy())
+                    .addLoreLine(Text.literal(LINE))
+                    .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fПодобрать чары для предмета"))
+                    .addLoreLine(Text.literal(LINE))
+                    .setCallback((i, t, a) -> {
+                        SoundHelper.playClick(player);
+                        openItemEnchants(player, et.invSlot());
+                    })
+                );
+            }
+        }
+
+        gui.setSlot(49, new GuiElementBuilder(Items.ARROW)
+            .setName(Text.literal("§c◀ Назад в меню"))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openMainMenu(player); })
+        );
+        gui.open();
     }
 
-    public static void openEnchantMenuPage(ServerPlayerEntity player, int page) {
-        record EnchOption(String name, Enchantment ench, int level, long price) {}
-        List<EnchOption> options = List.of(
-            new EnchOption("Острота V", Enchantments.SHARPNESS, 5, 1250 * 5),
-            new EnchOption("Небесная кара V", Enchantments.SMITE, 5, 1000 * 5),
-            new EnchOption("Бич членистоногих V", Enchantments.BANE_OF_ARTHROPODS, 5, 875 * 5),
-            new EnchOption("Отбрасывание II", Enchantments.KNOCKBACK, 2, 1125 * 2),
-            new EnchOption("Заговор огня II", Enchantments.FIRE_ASPECT, 2, 1750 * 2),
-            new EnchOption("Добыча III", Enchantments.LOOTING, 3, 2000 * 3),
+    public static void openItemEnchants(ServerPlayerEntity player, int invSlot) {
+        ItemStack target = player.getInventory().getStack(invSlot);
+        if (target.isEmpty() || FunTimeMod.isMenuCompass(target)) {
+            openEnchantMenu(player);
+            return;
+        }
 
-            new EnchOption("Защита IV", Enchantments.PROTECTION, 4, 1500 * 4),
-            new EnchOption("Огнеупорность IV", Enchantments.FIRE_PROTECTION, 4, 1125 * 4),
-            new EnchOption("Взрывоустойчивость IV", Enchantments.BLAST_PROTECTION, 4, 1125 * 4),
-            new EnchOption("Защита от снарядов IV", Enchantments.PROJECTILE_PROTECTION, 4, 1125 * 4),
-            new EnchOption("Шипы III", Enchantments.THORNS, 3, 1625 * 3),
-            new EnchOption("Невесомость IV", Enchantments.FEATHER_FALLING, 4, 1375 * 4),
-            new EnchOption("Подводное дыхание III", Enchantments.RESPIRATION, 3, 1125 * 3),
-            new EnchOption("Подводник I", Enchantments.AQUA_AFFINITY, 1, 1250),
-            new EnchOption("Подводная ходьба III", Enchantments.DEPTH_STRIDER, 3, 1250 * 3),
-
-            new EnchOption("Эффективность V", Enchantments.EFFICIENCY, 5, 1125 * 5),
-            new EnchOption("Шёлковое касание I", Enchantments.SILK_TOUCH, 1, 3000),
-            new EnchOption("Удача III", Enchantments.FORTUNE, 3, 2500 * 3),
-            new EnchOption("Прочность III", Enchantments.UNBREAKING, 3, 1500 * 3),
-            new EnchOption("Починка I", Enchantments.MENDING, 1, 6250),
-
-            new EnchOption("Сила лука V", Enchantments.POWER, 5, 1250 * 5),
-            new EnchOption("Откидывание II", Enchantments.PUNCH, 2, 1125 * 2),
-            new EnchOption("Воспламенение I", Enchantments.FLAME, 1, 1625),
-            new EnchOption("Бесконечность I", Enchantments.INFINITY, 1, 3750),
-
-            new EnchOption("Верность III", Enchantments.LOYALTY, 3, 1750 * 3),
-            new EnchOption("Пронзатель V", Enchantments.IMPALING, 5, 1250 * 5),
-            new EnchOption("Тягун III", Enchantments.RIPTIDE, 3, 2000 * 3),
-            new EnchOption("Громовержец I", Enchantments.CHANNELING, 1, 2250)
+        record EnchDef(String title, Enchantment ench, int maxLvl, long basePrice) {}
+        List<EnchDef> all = List.of(
+            new EnchDef("Острота", Enchantments.SHARPNESS, 5, 1250),
+            new EnchDef("Небесная кара", Enchantments.SMITE, 5, 1000),
+            new EnchDef("Бич членистоногих", Enchantments.BANE_OF_ARTHROPODS, 5, 875),
+            new EnchDef("Отбрасывание", Enchantments.KNOCKBACK, 2, 1125),
+            new EnchDef("Заговор огня", Enchantments.FIRE_ASPECT, 2, 1750),
+            new EnchDef("Добыча", Enchantments.LOOTING, 3, 2000),
+            new EnchDef("Защита", Enchantments.PROTECTION, 4, 1500),
+            new EnchDef("Огнеупорность", Enchantments.FIRE_PROTECTION, 4, 1125),
+            new EnchDef("Взрывоустойчивость", Enchantments.BLAST_PROTECTION, 4, 1125),
+            new EnchDef("Защита от снарядов", Enchantments.PROJECTILE_PROTECTION, 4, 1125),
+            new EnchDef("Шипы", Enchantments.THORNS, 3, 1625),
+            new EnchDef("Невесомость", Enchantments.FEATHER_FALLING, 4, 1375),
+            new EnchDef("Подводное дыхание", Enchantments.RESPIRATION, 3, 1125),
+            new EnchDef("Подводник", Enchantments.AQUA_AFFINITY, 1, 1250),
+            new EnchDef("Подводная ходьба", Enchantments.DEPTH_STRIDER, 3, 1250),
+            new EnchDef("Эффективность", Enchantments.EFFICIENCY, 5, 1125),
+            new EnchDef("Шёлковое касание", Enchantments.SILK_TOUCH, 1, 3000),
+            new EnchDef("Удача", Enchantments.FORTUNE, 3, 2500),
+            new EnchDef("Прочность", Enchantments.UNBREAKING, 3, 1500),
+            new EnchDef("Починка", Enchantments.MENDING, 1, 6250),
+            new EnchDef("Сила лука", Enchantments.POWER, 5, 1250),
+            new EnchDef("Откидывание", Enchantments.PUNCH, 2, 1125),
+            new EnchDef("Воспламенение", Enchantments.FLAME, 1, 1625),
+            new EnchDef("Бесконечность", Enchantments.INFINITY, 1, 3750),
+            new EnchDef("Верность", Enchantments.LOYALTY, 3, 1750),
+            new EnchDef("Пронзатель", Enchantments.IMPALING, 5, 1250),
+            new EnchDef("Тягун", Enchantments.RIPTIDE, 3, 2000),
+            new EnchDef("Громовержец", Enchantments.CHANNELING, 1, 2250)
         );
 
+        List<EnchDef> suitable = all.stream().filter(e -> e.ench().isAcceptableItem(target)).toList();
+
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X5, player, false);
-        int perPage = 21;
-        int totalPages = (int) Math.ceil((double) options.size() / perPage);
-        int cur = Math.max(0, Math.min(page, totalPages - 1));
+        gui.setTitle(Text.literal("§6§lЧары §8▸ §fПодходящие зачарования"));
+        fillFrame(gui, 5, player);
 
-        gui.setTitle(Text.literal("§6§lЗачарования §8(" + (cur + 1) + "/" + totalPages + ")"));
-        fillBorders(gui, 5);
-
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34};
-        int start = cur * perPage;
-        for (int idx = 0; idx < perPage && (start + idx) < options.size(); idx++) {
-            EnchOption opt = options.get(start + idx);
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
+        for (int idx = 0; idx < Math.min(suitable.size(), slots.length); idx++) {
+            EnchDef ed = suitable.get(idx);
             gui.setSlot(slots[idx], new GuiElementBuilder(Items.ENCHANTED_BOOK)
-                .setName(Text.literal("§6§l" + opt.name()))
-                .addLoreLine(Text.literal("§8┃ §fЦена: §e" + opt.price() + " ⛃"))
-                .addLoreLine(Text.literal("§8▸ §7Наложится на предмет в правой руке"))
+                .setName(Text.literal("§6§l" + ed.title() + " §8(до " + ed.maxLvl() + " ур.)"))
+                .addLoreLine(Text.literal(LINE))
+                .addLoreLine(Text.literal("§8┃ §fЦена за 1 уровень: §e" + ed.basePrice() + " ⛃"))
+                .addLoreLine(Text.literal("§6▸ ЛКМ §8— §fВыбрать уровень чар"))
+                .addLoreLine(Text.literal(LINE))
                 .setCallback((i, t, a) -> {
-                    ItemStack hand = player.getMainHandStack();
-                    if (hand.isEmpty()) {
-                        SoundHelper.playError(player);
-                        player.sendMessage(Text.literal(FunTimeMod.PREFIX + "§cВозьмите предмет в руку!"), false);
+                    SoundHelper.playClick(player);
+                    openEnchantLevelPicker(player, invSlot, ed.title(), ed.ench(), ed.maxLvl(), ed.basePrice());
+                })
+            );
+        }
+
+        gui.setSlot(40, new GuiElementBuilder(Items.ARROW)
+            .setName(Text.literal("§c◀ Назад к выбору предмета"))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openEnchantMenu(player); })
+        );
+        gui.open();
+    }
+
+    public static void openEnchantLevelPicker(ServerPlayerEntity player, int invSlot, String title, Enchantment ench, int maxLvl, long basePrice) {
+        SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X3, player, false);
+        gui.setTitle(Text.literal("§6§l" + title + " §8▸ §fВыбор уровня"));
+        fillFrame(gui, 3, player);
+
+        int[] levelSlots = {11, 12, 13, 14, 15};
+        for (int lvl = 1; lvl <= maxLvl; lvl++) {
+            final int chosenLvl = lvl;
+            long cost = basePrice * chosenLvl;
+            gui.setSlot(levelSlots[lvl - 1], new GuiElementBuilder(Items.ENCHANTED_BOOK, chosenLvl)
+                .setName(Text.literal("§6§l" + title + " " + chosenLvl + " ур."))
+                .addLoreLine(Text.literal(LINE))
+                .addLoreLine(Text.literal("§8┃ §fСтоимость: §e" + cost + " ⛃"))
+                .addLoreLine(Text.literal("§a▸ ЛКМ §8— §fНаложить на предмет"))
+                .addLoreLine(Text.literal(LINE))
+                .setCallback((i, t, a) -> {
+                    ItemStack item = player.getInventory().getStack(invSlot);
+                    if (item.isEmpty()) {
+                        openEnchantMenu(player);
                         return;
                     }
-                    if (EconomyManager.takeBalance(player.getUuid(), opt.price())) {
+                    if (EconomyManager.takeBalance(player.getUuid(), cost)) {
                         EconomyManager.save(player.getServer());
-                        hand.addEnchantment(opt.ench(), opt.level());
+                        Map<Enchantment, Integer> map = EnchantmentHelper.get(item);
+                        map.put(ench, chosenLvl);
+                        EnchantmentHelper.set(map, item);
                         SoundHelper.playBuy(player);
-                        player.sendMessage(Text.literal(FunTimeMod.PREFIX + "Наложено зачарование §6" + opt.name() + "§f!"), false);
+                        player.sendMessage(Text.literal(FunTimeMod.PREFIX + "Наложено §6" + title + " " + chosenLvl + " ур.§f!"), false);
+                        openItemEnchants(player, invSlot);
                     } else {
                         SoundHelper.playError(player);
-                        player.sendMessage(Text.literal(FunTimeMod.PREFIX + "§cНедостаточно монет!"), false);
+                        player.sendMessage(Text.literal(FunTimeMod.PREFIX + "§cНедостаточно монет! Нужно: §e" + cost + " ⛃"), false);
                     }
                 })
             );
         }
 
-        if (cur > 0) {
-            gui.setSlot(38, new GuiElementBuilder(Items.SPECTRAL_ARROW)
-                .setName(Text.literal("§e◀ Предыдущая страница"))
-                .setCallback((i, t, a) -> { SoundHelper.playClick(player); openEnchantMenuPage(player, cur - 1); })
-            );
-        }
-        gui.setSlot(40, new GuiElementBuilder(Items.ARROW)
-            .setName(Text.literal("§c◀ Назад в меню"))
-            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openMainMenu(player); })
+        gui.setSlot(22, new GuiElementBuilder(Items.ARROW)
+            .setName(Text.literal("§c◀ Назад к списку чар"))
+            .setCallback((i, t, a) -> { SoundHelper.playClick(player); openItemEnchants(player, invSlot); })
         );
-        if (cur < totalPages - 1) {
-            gui.setSlot(42, new GuiElementBuilder(Items.SPECTRAL_ARROW)
-                .setName(Text.literal("§eСледующая страница ▶"))
-                .setCallback((i, t, a) -> { SoundHelper.playClick(player); openEnchantMenuPage(player, cur + 1); })
-            );
-        }
         gui.open();
     }
 
     public static void openEffectsMenu(ServerPlayerEntity player, int minutes) {
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X4, player, false);
-        gui.setTitle(Text.literal("§6§lЭффекты §8▸ §fДлительность: §e" + minutes + " мин."));
-        fillBorders(gui, 4);
+        gui.setTitle(Text.literal("§6§lЭффекты §8▸ §fВремя: §e" + minutes + " мин."));
+        fillFrame(gui, 4, player);
 
         int[] durations = {5, 15, 30};
-        int[] durSlots = {3, 4, 5};
+        int[] durSlots = {3, 5, 21};
         for (int d = 0; d < 3; d++) {
             final int mins = durations[d];
             gui.setSlot(durSlots[d], new GuiElementBuilder(mins == minutes ? Items.CLOCK : Items.PAPER)
-                .setName(Text.literal((mins == minutes ? "§6§l✔ " : "§e") + "Время: " + mins + " минут"))
+                .setName(Text.literal((mins == minutes ? "§6§l✔ " : "§e") + "Длительность: " + mins + " минут"))
                 .setCallback((i, t, a) -> { SoundHelper.playClick(player); openEffectsMenu(player, mins); })
             );
         }
@@ -676,14 +883,17 @@ public class GuiScreens {
             new EffOpt("Огнестойкость", StatusEffects.FIRE_RESISTANCE, 0, 500, Items.MAGMA_CREAM, 14),
             new EffOpt("Прыгучесть II", StatusEffects.JUMP_BOOST, 1, 400, Items.RABBIT_FOOT, 15),
             new EffOpt("Ночное зрение", StatusEffects.NIGHT_VISION, 0, 300, Items.GOLDEN_CARROT, 16),
-            new EffOpt("Подводное дыхание", StatusEffects.WATER_BREATHING, 0, 300, Items.PUFFERFISH, 22)
+            new EffOpt("Подводное дыхание", StatusEffects.WATER_BREATHING, 0, 300, Items.PUFFERFISH, 23)
         );
 
         for (EffOpt eo : effects) {
             long finalPrice = Math.round(eo.basePrice() * mult);
             gui.setSlot(eo.slot(), new GuiElementBuilder(eo.icon())
                 .setName(Text.literal("§6§l" + eo.name() + " §8(" + minutes + " мин.)"))
-                .addLoreLine(Text.literal("§8┃ §fЦена: §e" + finalPrice + " ⛃"))
+                .addLoreLine(Text.literal(LINE))
+                .addLoreLine(Text.literal("§8┃ §fСтоимость: §e" + finalPrice + " ⛃"))
+                .addLoreLine(Text.literal("§a▸ ЛКМ §8— §fАктивировать эффект"))
+                .addLoreLine(Text.literal(LINE))
                 .setCallback((i, t, a) -> {
                     if (EconomyManager.takeBalance(player.getUuid(), finalPrice)) {
                         EconomyManager.save(player.getServer());
@@ -708,19 +918,23 @@ public class GuiScreens {
     public static void openRtpMenu(ServerPlayerEntity player) {
         SimpleGui gui = new SimpleGui(ScreenHandlerType.GENERIC_9X3, player, false);
         gui.setTitle(Text.literal("§6§lRTP §8▸ §fРандомный телепорт"));
-        fillBorders(gui, 3);
+        fillFrame(gui, 3, player);
 
         gui.setSlot(11, new GuiElementBuilder(Items.ENDER_PEARL)
             .setName(Text.literal("§6§lМаленький телепорт"))
+            .addLoreLine(Text.literal(LINE))
             .addLoreLine(Text.literal("§8┃ §fДистанция: §e100 — 1000 блоков"))
             .addLoreLine(Text.literal("§8┃ §fЦена: §aБесплатно"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> { gui.close(); randomTeleport(player, 100, 1000); })
         );
 
         gui.setSlot(15, new GuiElementBuilder(Items.ENDER_EYE)
             .setName(Text.literal("§6§lБольшой телепорт"))
+            .addLoreLine(Text.literal(LINE))
             .addLoreLine(Text.literal("§8┃ §fДистанция: §e1000 — 2000 блоков"))
             .addLoreLine(Text.literal("§8┃ §fЦена: §aБесплатно"))
+            .addLoreLine(Text.literal(LINE))
             .setCallback((i, t, a) -> { gui.close(); randomTeleport(player, 1000, 2000); })
         );
 
