@@ -33,6 +33,8 @@ public class FunTimeMod implements ModInitializer {
             CommandRegistry.register(dispatcher);
         });
 
+        AuraManager.registerEvents();
+
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayerEntity player = handler.getPlayer();
             if (!hasMenuCompass(player)) {
@@ -85,7 +87,10 @@ public class FunTimeMod implements ModInitializer {
             return true;
         });
 
-        ServerTickEvents.END_SERVER_TICK.register(DuelManager::tick);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            DuelManager.tick(server);
+            AuraManager.tick(server);
+        });
     }
 
     public static boolean isMenuCompass(ItemStack stack) {
