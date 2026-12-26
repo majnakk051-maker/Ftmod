@@ -30,6 +30,7 @@ public class EconomyManager {
 
     public static class ServerData {
         public Map<String, Long> balances = new HashMap<>();
+        public Map<String, Long> auras = new HashMap<>();
         public Map<String, Boolean> compassGiven = new HashMap<>();
         public Map<String, HomePos> homes = new HashMap<>();
     }
@@ -39,7 +40,13 @@ public class EconomyManager {
         if (file.exists()) {
             try (FileReader reader = new FileReader(file)) {
                 ServerData loaded = GSON.fromJson(reader, ServerData.class);
-                if (loaded != null) data = loaded;
+                if (loaded != null) {
+                    if (loaded.balances == null) loaded.balances = new HashMap<>();
+                    if (loaded.auras == null) loaded.auras = new HashMap<>();
+                    if (loaded.compassGiven == null) loaded.compassGiven = new HashMap<>();
+                    if (loaded.homes == null) loaded.homes = new HashMap<>();
+                    data = loaded;
+                }
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -77,12 +84,25 @@ public class EconomyManager {
         return false;
     }
 
-    public static boolean hasReceivedCompass(UUID uuid) {
-        return data.compassGiven.getOrDefault(uuid.toString(), false);
+    public static long getAura(UUID uuid) {
+        return data.auras.getOrDefault(uuid.toString(), 0L);
     }
 
-    public static void setReceivedCompass(UUID uuid, boolean val) {
-        data.compassGiven.put(uuid.toString(), val);
+    public static void setAura(UUID uuid, long amount) {
+        data.auras.put(uuid.toString(), Math.max(0L, amount));
+    }
+
+    public static void addAura(UUID uuid, long amount) {
+        setAura(uuid, getAura(uuid) + amount);
+    }
+
+    public static boolean takeAura(UUID uuid, long amount) {
+        long current = getAura(uuid);
+        if (current >= amount) {
+            setAura(uuid, current - amount);
+            return true;
+        }
+        return false;
     }
 
     public static void setHome(UUID uuid, HomePos pos) {
