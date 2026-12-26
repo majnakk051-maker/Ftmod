@@ -48,7 +48,6 @@ public class CommandRegistry {
                 return 1;
             }));
 
-
         dispatcher.register(CommandManager.literal("casino")
             .executes(ctx -> {
                 ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
@@ -124,6 +123,41 @@ public class CommandRegistry {
                             EconomyManager.setBalance(target.getUuid(), amount);
                             EconomyManager.save(ctx.getSource().getServer());
                             ctx.getSource().sendFeedback(() -> Text.literal(FunTimeMod.PREFIX + "Баланс игрока §6" + target.getName().getString() + " §fустановлен на §e" + amount + " ⛃"), false);
+                            return 1;
+                        }))))
+        );
+
+        dispatcher.register(CommandManager.literal("aura")
+            .executes(ctx -> {
+                ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
+                long aura = EconomyManager.getAura(player.getUuid());
+                SoundHelper.playCoin(player);
+                player.sendMessage(Text.literal(FunTimeMod.PREFIX + "Ваш баланс Ауры: §d§l" + aura + " ✦"), false);
+                return 1;
+            })
+            .then(CommandManager.literal("give")
+                .requires(src -> src.hasPermissionLevel(2))
+                .then(CommandManager.argument("target", EntityArgumentType.player())
+                    .then(CommandManager.argument("amount", LongArgumentType.longArg(1))
+                        .executes(ctx -> {
+                            ServerPlayerEntity target = EntityArgumentType.getPlayer(ctx, "target");
+                            long amount = LongArgumentType.getLong(ctx, "amount");
+                            EconomyManager.addAura(target.getUuid(), amount);
+                            EconomyManager.save(ctx.getSource().getServer());
+                            SoundHelper.playCoin(target);
+                            ctx.getSource().sendFeedback(() -> Text.literal(FunTimeMod.PREFIX + "Выдано §d" + amount + " ✦ Ауры §fигроку §6" + target.getName().getString()), false);
+                            return 1;
+                        }))))
+            .then(CommandManager.literal("set")
+                .requires(src -> src.hasPermissionLevel(2))
+                .then(CommandManager.argument("target", EntityArgumentType.player())
+                    .then(CommandManager.argument("amount", LongArgumentType.longArg(0))
+                        .executes(ctx -> {
+                            ServerPlayerEntity target = EntityArgumentType.getPlayer(ctx, "target");
+                            long amount = LongArgumentType.getLong(ctx, "amount");
+                            EconomyManager.setAura(target.getUuid(), amount);
+                            EconomyManager.save(ctx.getSource().getServer());
+                            ctx.getSource().sendFeedback(() -> Text.literal(FunTimeMod.PREFIX + "Баланс Ауры игрока §6" + target.getName().getString() + " §fустановлен на §d" + amount + " ✦"), false);
                             return 1;
                         }))))
         );
